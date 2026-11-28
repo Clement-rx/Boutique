@@ -1,7 +1,7 @@
 {
-  "name": "Boutique Pixel",
-  "short_name": "Boutique",
-  "description": "La boutique de cadeaux de Mathilde",
+  "name": "Comptoir de Mathou",
+  "short_name": "Comptoir",
+  "description": "Le comptoir à cadeaux de Mathilde",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
