@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Boutique Pixel</title>
+<meta name="theme-color" content="#5d4a8a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Boutique">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  html, body { margin: 0; background: #5d4a8a; }
+  #splash {
+    position: fixed; inset: 0; display: grid; place-items: center; text-align: center;
+    background: linear-gradient(#5d4a8a, #9a6fa6 60%, #e09aa6);
+    color: #fff6df; font: 600 17px -apple-system, system-ui, sans-serif;
+    padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom);
+  }
+  #splash img { width: 96px; height: 96px; image-rendering: pixelated; border-radius: 22px; box-shadow: 0 6px 0 rgba(59, 42, 32, .35); animation: bob 1.2s steps(3) infinite; }
+  #splash p { margin: 18px 0 0; }
+  #splash button { margin-top: 16px; font: 700 16px system-ui, sans-serif; padding: 10px 18px; background: #e3a446; color: #fff6df; border: 3px solid #b0702a; border-radius: 0; }
+  @keyframes bob { 50% { transform: translateY(-6px); } }
+  @media (prefers-reduced-motion: reduce) { #splash img { animation: none; } }
+</style>
+</head>
+<body>
+<div id="splash">
+  <div>
+    <img src="icon-192.png" alt="">
+    <p id="splashMsg">Ouverture de la boutique…</p>
+    <button id="retry" type="button" hidden>Réessayer</button>
+  </div>
+</div>
+<script>
+/* =========================================================
+   Adresse du serveur Google (Apps Script, finit par /exec)
+   ========================================================= */
+window.BOUTIQUE_API = "https://script.google.com/macros/s/AKfycbzWawV9pJZviajeo7Sewh-xgldC5IENZeunp0dog-ztSHoc5P1hKXXFWtBzhfh6owKc/exec";
+
+(function () {
+  // Code cadeau passé dans l'adresse de l'appli (?code=...)
+  try {
+    const c = new URLSearchParams(location.search).get("code");
+    if (c) window.AUTO_CODE = c;
+  } catch (e) {}
+
+  const CACHE_KEY = "boutique-pixel-page";
+  const msg = t => { document.getElementById("splashMsg").textContent = t; };
+
+  // Injecte la page de la boutique (venue du serveur) dans l'appli, sans recharger
+  function mount(html) {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    doc.head.querySelectorAll('style, link[rel="stylesheet"], link[rel="preconnect"]').forEach(n => document.head.appendChild(document.importNode(n, true)));
+    document.body.innerHTML = doc.body.innerHTML;
+    document.querySelectorAll("body script").forEach(old => {
+      const s = document.createElement("script");
+      s.textContent = old.textContent;
+      old.replaceWith(s);
+    });
+  }
+
+  function fetchPage() {
+    const ctrl = window.AbortController ? new AbortController() : null;
+    const timer = setTimeout(() => ctrl && ctrl.abort(), 12000);
+    return fetch(window.BOUTIQUE_API + "?action=page&t=" + Date.now(), ctrl ? { signal: ctrl.signal } : {})
+      .then(r => r.json())
+      .then(j => { clearTimeout(timer); if (!j.html) throw new Error("vide"); return j.html; });
+  }
+
+  function start() {
+    document.getElementById("retry").hidden = true;
+    msg("Ouverture de la boutique…");
+    fetchPage().then(html => {
+      try { localStorage.setItem(CACHE_KEY, html); } catch (e) {}
+      mount(html);
+    }).catch(() => {
+      let cached = null;
+      try { cached = localStorage.getItem(CACHE_KEY); } catch (e) {}
+      if (cached) { mount(cached); return; }
+      msg("La boutique ne répond pas. Vérifie ta connexion.");
+      document.getElementById("retry").hidden = false;
+    });
+  }
+  document.getElementById("retry").onclick = start;
+
+  if (!/^https?:\/\//.test(window.BOUTIQUE_API)) {
+    msg("Adresse du serveur pas encore renseignée.");
+    return;
+  }
+  start();
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+  }
+})();
+</script>
+</body>
+</html>
